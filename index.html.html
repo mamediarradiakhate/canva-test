@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="fr" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ebook - L'Histoire de Papa</title>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+        body {
+            box-sizing: border-box;
+        }
+        
+        .book-container {
+            perspective: 1000px;
+            background: linear-gradient(135deg, #8B4513 0%, #D2691E 50%, #8B4513 100%);
+            min-height: 100%;
+            padding: 2rem;
+        }
+        
+        .book {
+            max-width: 800px;
+            margin: 0 auto;
+            background: #f8f6f0;
+            border-radius: 15px;
+            box-shadow: 
+                0 0 20px rgba(0,0,0,0.3),
+                inset 0 0 0 3px #8B4513,
+                inset 0 0 0 6px #D2691E;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .book::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 50%;
+            width: 2px;
+            height: 100%;
+            background: linear-gradient(to bottom, #8B4513, #D2691E, #8B4513);
+            z-index: 10;
+        }
+        
+        .page {
+            min-height: 600px;
+            padding: 3rem;
+            background: #f8f6f0;
+            position: relative;
+            display: none;
+            page-break-after: always;
+            margin-bottom: 2rem;
+        }
+        
+        .page.active {
+            display: block;
+        }
+        
+        .pdf-view .page {
+            display: block !important;
+        }
+        
+        .page::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: 
+                radial-gradient(circle at 20% 20%, rgba(139,69,19,0.05) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(210,105,30,0.05) 0%, transparent 50%);
+            pointer-events: none;
+        }
+        
+        .cover-page {
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, #f8f6f0 0%, #f0ede5 100%);
+        }
+        
+        .chapter-number {
+            font-size: 4rem;
+            color: #8B4513;
+            font-weight: bold;
+            margin-bottom: 1rem;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .navigation {
+            position: fixed;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 1rem;
+            z-index: 20;
+        }
+        
+        .nav-btn {
+            background: #8B4513;
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(139,69,19,0.3);
+        }
+        
+        .nav-btn:hover {
+            background: #D2691E;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(139,69,19,0.4);
+        }
+        
+        .nav-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .page-indicator {
+            position: absolute;
+            bottom: 1rem;
+            right: 2rem;
+            color: #8B4513;
+            font-style: italic;
+            font-size: 0.9rem;
+        }
+        
+        .table-of-contents {
+            list-style: none;
+            padding: 0;
+        }
+        
+        .table-of-contents li {
+            padding: 1rem;
+            margin: 0.5rem 0;
+            background: rgba(139,69,19,0.1);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-left: 4px solid #8B4513;
+        }
+        
+        .table-of-contents li:hover {
+            background: rgba(139,69,19,0.2);
+            transform: translateX(10px);
+        }
+        
+        .ornament {
+            text-align: center;
+            font-size: 2rem;
+            color: #8B4513;
+            margin: 2rem 0;
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.8s ease-in-out;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .chapter-content {
+            line-height: 1.8;
+            font-size: 1.1rem;
+            text-align: justify;
+            color: #2d2d2d;
+        }
+        
+        .chapter-title {
+            color: #8B4513;
+            border-bottom: 3px solid #D2691E;
+            padding-bottom: 0.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        .view-toggle {
+            position: fixed;
+            top: 2rem;
+            right: 2rem;
+            z-index: 30;
+        }
+        
+        .toggle-btn {
+            background: #8B4513;
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(139,69,19,0.3);
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 4px 15px rgba(139,69,19,0.3); }
+            50% { box-shadow: 0 4px 20px rgba(139,69,19,0.6); }
+            100% { box-shadow: 0 4px 15px rgba(139,69,19,0.3); }
+        }
+        
+        .toggle-btn:hover {
+            background: #D2691E;
+            transform: translateY(-2px);
+        }
+        
+        @media print {
+            .page {
+                display: block !important;
+                page-break-after: always;
+                margin-bottom: 0;
+            }
+            
+            .navigation, .view-toggle {
+                display: none !important;
+            }
+            
+            .book-container {
+                padding: 0;
+                background: white !important;
+            }
+            
+            .book {
+                box-shadow: none !important;
+                border-radius: 0 !important;
+                max-width: none !important;
+            }
+            
+            .book::before {
+                display: none !important;
+            }
+        }
+    </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full">
+  <div class="view-toggle"><button class="toggle-btn" onclick="toggleView()" id="viewToggle" title="Cliquez ici pour voir toutes les pages et créer un PDF">📖 Vue Livre</button>
+  </div><!-- Instructions pour PDF -->
+  <div id="pdfInstructions" style="display: none; position: fixed; top: 6rem; right: 2rem; background: #fff; padding: 1rem; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); z-index: 25; max-width: 300px;">
+   <h3 style="color: #8B4513; margin: 0 0 0.5rem 0; font-size: 1rem;">📄 Mode PDF Activé!</h3>
+   <p style="margin: 0; font-size: 0.9rem; color: #333;">Toutes les pages sont maintenant visibles. Utilisez <strong>Ctrl+P</strong> (ou Cmd+P) pour imprimer et sauvegarder en PDF.</p><button onclick="document.getElementById('pdfInstructions').style.display='none'" style="background: #8B4513; color: white; border: none; padding: 0.25rem 0.5rem; border-radius: 5px; margin-top: 0.5rem; cursor: pointer;">OK</button>
+  </div>
+  <div class="book-container">
+   <div class="book"><!-- Page de couverture -->
+    <div class="page active" id="page-0">
+     <div class="fade-in">
+      <div class="ornament">
+       📖
+      </div>
+      <h1 id="book-title" class="text-5xl font-bold text-gray-800 mb-4">L'Histoire de Papa</h1>
+      <p id="author-name" class="text-xl text-gray-600 mb-8">Écrit par sa famille avec amour</p>
+      <div class="ornament">
+       ❤️
+      </div>
+      <p id="dedication" class="text-lg italic text-gray-700 mt-8">À papa, avec tout notre amour</p>
+     </div>
+     <div class="page-indicator">
+      Page 1
+     </div>
+    </div><!-- Table des matières -->
+    <div class="page" id="page-1">
+     <h2 class="text-4xl font-bold chapter-title mb-8">Table des Matières</h2>
+     <div class="ornament">
+      📚
+     </div>
+     <ul class="table-of-contents">
+      <li onclick="goToPage(2)">
+       <div class="flex justify-between items-center"><span class="font-semibold">Chapitre 1: <span id="toc-chapter1">Les premières années</span></span> <span>Page 3</span>
+       </div></li>
+      <li onclick="goToPage(3)">
+       <div class="flex justify-between items-center"><span class="font-semibold">Chapitre 2: <span id="toc-chapter2">La famille</span></span> <span>Page 4</span>
+       </div></li>
+      <li onclick="goToPage(4)">
+       <div class="flex justify-between items-center"><span class="font-semibold">Chapitre 3: <span id="toc-chapter3">La carrière</span></span> <span>Page 5</span>
+       </div></li>
+      <li onclick="goToPage(5)">
+       <div class="flex justify-between items-center"><span class="font-semibold">Chapitre 4: <span id="toc-chapter4">Nos souvenirs</span></span> <span>Page 6</span>
+       </div></li>
+     </ul>
+     <div class="page-indicator">
+      Page 2
+     </div>
+    </div><!-- Chapitre 1 -->
+    <div class="page" id="page-2">
+     <div class="chapter-number">
+      I
+     </div>
+     <h2 id="chapter1-title" class="text-3xl font-bold chapter-title">Les premières années</h2>
+     <div class="ornament">
+      🌱
+     </div>
+     <div id="chapter1-content" class="chapter-content">
+      Né dans une époque différente, papa a grandi avec des valeurs fortes et une détermination qui l'ont accompagné toute sa vie. Ses premières années ont façonné l'homme remarquable qu'il est devenu. Chaque souvenir de cette période révèle déjà les traits de caractère qui le définiront : sa générosité, sa persévérance et son amour pour la famille.
+     </div>
+     <div class="page-indicator">
+      Page 3
+     </div>
+    </div><!-- Chapitre 2 -->
+    <div class="page" id="page-3">
+     <div class="chapter-number">
+      II
+     </div>
+     <h2 id="chapter2-title" class="text-3xl font-bold chapter-title">La famille</h2>
+     <div class="ornament">
+      👨‍👩‍👧‍👦
+     </div>
+     <div id="chapter2-content" class="chapter-content">
+      La famille a toujours été au cœur de la vie de papa. En tant qu'époux aimant et père dévoué, il a su créer un foyer rempli de chaleur, de rires et d'amour inconditionnel. Ses enfants ont grandi dans un environnement où l'amour et le respect mutuel étaient les piliers fondamentaux.
+     </div>
+     <div class="page-indicator">
+      Page 4
+     </div>
+    </div><!-- Chapitre 3 -->
+    <div class="page" id="page-4">
+     <div class="chapter-number">
+      III
+     </div>
+     <h2 id="chapter3-title" class="text-3xl font-bold chapter-title">La carrière</h2>
+     <div class="ornament">
+      💼
+     </div>
+     <div id="chapter3-content" class="chapter-content">
+      Travailleur acharné et passionné, papa a bâti sa carrière avec persévérance. Son professionnalisme et son intégrité ont marqué tous ceux qui ont eu la chance de travailler à ses côtés. Il a toujours su équilibrer ses responsabilités professionnelles avec sa vie de famille.
+     </div>
+     <div class="page-indicator">
+      Page 5
+     </div>
+    </div><!-- Chapitre 4 -->
+    <div class="page" id="page-5">
+     <div class="page" id="page-5">
+      <div class="chapter-number">
+       IV
+      </div>
+      <h2 id="chapter4-title" class="text-3xl font-bold chapter-title">Nos souvenirs</h2>
+      <div class="ornament">
+       💝
+      </div>
+      <div id="chapter4-content" class="chapter-content">
+       Les moments partagés avec papa sont des trésors inestimables. Ses conseils, ses histoires, ses éclats de rire et sa présence bienveillante resteront gravés dans nos cœurs pour toujours. Chaque souvenir est une leçon de vie, un cadeau précieux qu'il nous a offert.
+      </div>
+      <div class="page-indicator">
+       Page 6
+      </div>
+     </div>
+    </div><!-- Navigation -->
+    <div class="navigation"><button class="nav-btn" id="prevBtn" onclick="previousPage()">← Précédent</button> <button class="nav-btn" onclick="goToPage(1)">📚 Sommaire</button> <button class="nav-btn" id="nextBtn" onclick="nextPage()">Suivant →</button>
+    </div>
+   </div>
+   <script>
+        let currentPage = 0;
+        let isBookView = true;
+        const totalPages = 6;
+
+        const defaultConfig = {
+            book_title: "L'Histoire de Papa",
+            author_name: "Écrit par sa famille avec amour",
+            dedication: "À papa, avec tout notre amour",
+            chapter1_title: "Les premières années",
+            chapter1_content: "Né dans une époque différente, papa a grandi avec des valeurs fortes et une détermination qui l'ont accompagné toute sa vie. Ses premières années ont façonné l'homme remarquable qu'il est devenu. Chaque souvenir de cette période révèle déjà les traits de caractère qui le définiront : sa générosité, sa persévérance et son amour pour la famille.",
+            chapter2_title: "La famille",
+            chapter2_content: "La famille a toujours été au cœur de la vie de papa. En tant qu'époux aimant et père dévoué, il a su créer un foyer rempli de chaleur, de rires et d'amour inconditionnel. Ses enfants ont grandi dans un environnement où l'amour et le respect mutuel étaient les piliers fondamentaux.",
+            chapter3_title: "La carrière",
+            chapter3_content: "Travailleur acharné et passionné, papa a bâti sa carrière avec persévérance. Son professionnalisme et son intégrité ont marqué tous ceux qui ont eu la chance de travailler à ses côtés. Il a toujours su équilibrer ses responsabilités professionnelles avec sa vie de famille.",
+            chapter4_title: "Nos souvenirs",
+            chapter4_content: "Les moments partagés avec papa sont des trésors inestimables. Ses conseils, ses histoires, ses éclats de rire et sa présence bienveillante resteront gravés dans nos cœurs pour toujours. Chaque souvenir est une leçon de vie, un cadeau précieux qu'il nous a offert.",
+            background_color: "#8B4513",
+            page_color: "#f8f6f0",
+            text_color: "#2d2d2d",
+            accent_color: "#D2691E",
+            font_family: "Georgia",
+            font_size: 16
+        };
+
+        function toggleView() {
+            isBookView = !isBookView;
+            const bookContainer = document.querySelector('.book-container');
+            const toggleBtn = document.getElementById('viewToggle');
+            const instructions = document.getElementById('pdfInstructions');
+            
+            if (isBookView) {
+                // Vue livre - une seule page visible
+                bookContainer.classList.remove('pdf-view');
+                toggleBtn.textContent = '📄 Vue PDF';
+                toggleBtn.title = 'Cliquez ici pour voir toutes les pages et créer un PDF';
+                document.querySelector('.navigation').style.display = 'flex';
+                instructions.style.display = 'none';
+                goToPage(currentPage); // Réafficher la page courante
+            } else {
+                // Vue PDF - toutes les pages visibles
+                bookContainer.classList.add('pdf-view');
+                toggleBtn.textContent = '📖 Vue Livre';
+                toggleBtn.title = 'Retour à la vue page par page';
+                document.querySelector('.navigation').style.display = 'none';
+                instructions.style.display = 'block';
+                
+                // Masquer les instructions après 5 secondes
+                setTimeout(() => {
+                    instructions.style.display = 'none';
+                }, 5000);
+            }
+        }
+
+        function goToPage(pageNum) {
+            if (!isBookView) return; // Pas de navigation en vue PDF
+            
+            document.querySelectorAll('.page').forEach((page, index) => {
+                if (index === pageNum) {
+                    page.classList.add('active');
+                } else {
+                    page.classList.remove('active');
+                }
+            });
+            currentPage = pageNum;
+            updateNavigation();
+        }
+
+        function nextPage() {
+            if (currentPage < totalPages - 1) {
+                goToPage(currentPage + 1);
+            }
+        }
+
+        function previousPage() {
+            if (currentPage > 0) {
+                goToPage(currentPage - 1);
+            }
+        }
+
+        function updateNavigation() {
+            const prevBtn = document.getElementById('prevBtn');
+            const nextBtn = document.getElementById('nextBtn');
+            
+            prevBtn.disabled = currentPage === 0;
+            nextBtn.disabled = currentPage === totalPages - 1;
+        }
+
+        async function onConfigChange(config) {
+            const customFont = config.font_family || defaultConfig.font_family;
+            const baseFontStack = 'Georgia, serif';
+            const baseSize = config.font_size || defaultConfig.font_size;
+            
+            // Apply font family
+            document.body.style.fontFamily = `${customFont}, ${baseFontStack}`;
+            
+            // Apply font sizes
+            document.getElementById('book-title').style.fontSize = `${baseSize * 3}px`;
+            document.querySelectorAll('.chapter-number').forEach(el => {
+                el.style.fontSize = `${baseSize * 4}px`;
+            });
+            document.querySelectorAll('h2').forEach(h2 => {
+                h2.style.fontSize = `${baseSize * 1.875}px`;
+            });
+            document.querySelectorAll('.chapter-content').forEach(content => {
+                content.style.fontSize = `${baseSize * 1.1}px`;
+            });
+            
+            // Apply colors
+            document.querySelector('.book-container').style.background = 
+                `linear-gradient(135deg, ${config.background_color || defaultConfig.background_color} 0%, ${config.accent_color || defaultConfig.accent_color} 50%, ${config.background_color || defaultConfig.background_color} 100%)`;
+            
+            document.querySelectorAll('.page').forEach(page => {
+                page.style.backgroundColor = config.page_color || defaultConfig.page_color;
+            });
+            
+            document.querySelectorAll('.chapter-content, h1, h2').forEach(el => {
+                el.style.color = config.text_color || defaultConfig.text_color;
+            });
+            
+            // Update content
+            document.getElementById('book-title').textContent = config.book_title || defaultConfig.book_title;
+            document.getElementById('author-name').textContent = config.author_name || defaultConfig.author_name;
+            document.getElementById('dedication').textContent = config.dedication || defaultConfig.dedication;
+            
+            document.getElementById('chapter1-title').textContent = config.chapter1_title || defaultConfig.chapter1_title;
+            document.getElementById('chapter1-content').textContent = config.chapter1_content || defaultConfig.chapter1_content;
+            document.getElementById('toc-chapter1').textContent = config.chapter1_title || defaultConfig.chapter1_title;
+            
+            document.getElementById('chapter2-title').textContent = config.chapter2_title || defaultConfig.chapter2_title;
+            document.getElementById('chapter2-content').textContent = config.chapter2_content || defaultConfig.chapter2_content;
+            document.getElementById('toc-chapter2').textContent = config.chapter2_title || defaultConfig.chapter2_title;
+            
+            document.getElementById('chapter3-title').textContent = config.chapter3_title || defaultConfig.chapter3_title;
+            document.getElementById('chapter3-content').textContent = config.chapter3_content || defaultConfig.chapter3_content;
+            document.getElementById('toc-chapter3').textContent = config.chapter3_title || defaultConfig.chapter3_title;
+            
+            document.getElementById('chapter4-title').textContent = config.chapter4_title || defaultConfig.chapter4_title;
+            document.getElementById('chapter4-content').textContent = config.chapter4_content || defaultConfig.chapter4_content;
+            document.getElementById('toc-chapter4').textContent = config.chapter4_title || defaultConfig.chapter4_title;
+        }
+
+        function mapToCapabilities(config) {
+            return {
+                recolorables: [
+                    {
+                        get: () => config.background_color || defaultConfig.background_color,
+                        set: (value) => {
+                            config.background_color = value;
+                            window.elementSdk.setConfig({ background_color: value });
+                        }
+                    },
+                    {
+                        get: () => config.page_color || defaultConfig.page_color,
+                        set: (value) => {
+                            config.page_color = value;
+                            window.elementSdk.setConfig({ page_color: value });
+                        }
+                    },
+                    {
+                        get: () => config.text_color || defaultConfig.text_color,
+                        set: (value) => {
+                            config.text_color = value;
+                            window.elementSdk.setConfig({ text_color: value });
+                        }
+                    },
+                    {
+                        get: () => config.accent_color || defaultConfig.accent_color,
+                        set: (value) => {
+                            config.accent_color = value;
+                            window.elementSdk.setConfig({ accent_color: value });
+                        }
+                    }
+                ],
+                borderables: [],
+                fontEditable: {
+                    get: () => config.font_family || defaultConfig.font_family,
+                    set: (value) => {
+                        config.font_family = value;
+                        window.elementSdk.setConfig({ font_family: value });
+                    }
+                },
+                fontSizeable: {
+                    get: () => config.font_size || defaultConfig.font_size,
+                    set: (value) => {
+                        config.font_size = value;
+                        window.elementSdk.setConfig({ font_size: value });
+                    }
+                }
+            };
+        }
+
+        function mapToEditPanelValues(config) {
+            return new Map([
+                ["book_title", config.book_title || defaultConfig.book_title],
+                ["author_name", config.author_name || defaultConfig.author_name],
+                ["dedication", config.dedication || defaultConfig.dedication],
+                ["chapter1_title", config.chapter1_title || defaultConfig.chapter1_title],
+                ["chapter1_content", config.chapter1_content || defaultConfig.chapter1_content],
+                ["chapter2_title", config.chapter2_title || defaultConfig.chapter2_title],
+                ["chapter2_content", config.chapter2_content || defaultConfig.chapter2_content],
+                ["chapter3_title", config.chapter3_title || defaultConfig.chapter3_title],
+                ["chapter3_content", config.chapter3_content || defaultConfig.chapter3_content],
+                ["chapter4_title", config.chapter4_title || defaultConfig.chapter4_title],
+                ["chapter4_content", config.chapter4_content || defaultConfig.chapter4_content]
+            ]);
+        }
+
+        // Initialize
+        updateNavigation();
+        
+        // Start in book view - page 0 is already active in HTML
+
+        // Initialize SDK
+        if (window.elementSdk) {
+            window.elementSdk.init({
+                defaultConfig,
+                onConfigChange,
+                mapToCapabilities,
+                mapToEditPanelValues
+            });
+        }
+
+        // Keyboard navigation
+        document.addEventListener('keydown', (e) => {
+            if (isBookView) {
+                if (e.key === 'ArrowLeft') previousPage();
+                if (e.key === 'ArrowRight') nextPage();
+            }
+        });
+    </script>
+  </div>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9a002cd894f09d54',t:'MTc2MzM5MjQzOS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
